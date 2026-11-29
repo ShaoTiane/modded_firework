@@ -25,6 +25,7 @@
 		nodes.quality.innerHTML = createOptionMarkup(options.qualityOptions);
 		nodes.skyLighting.innerHTML = createOptionMarkup(options.skyLightingOptions);
 		nodes.scaleFactor.innerHTML = createOptionMarkup(options.scaleFactorOptions);
+		nodes.wordFont.innerHTML = createOptionMarkup(options.wordFontOptions);
 	}
 
 	function readConfigFromDom(nodes) {
@@ -33,10 +34,12 @@
 			shell: nodes.shellType.value,
 			size: nodes.shellSize.value,
 			wordShell: nodes.wordShell.checked,
+			wordFont: nodes.wordFont.value,
 			autoLaunch: nodes.autoLaunch.checked,
 			finale: nodes.finaleMode.checked,
 			skyLighting: nodes.skyLighting.value,
 			hideControls: nodes.hideControls.checked,
+			showFps: nodes.showFps.checked,
 			longExposure: nodes.longExposure.checked,
 			scaleFactor: Number.parseFloat(nodes.scaleFactor.value),
 			wordText: nodes.wordTextInput.value,
@@ -61,14 +64,15 @@
 		nodes.shellType.value = state.config.shell;
 		nodes.shellSize.value = state.config.size;
 		nodes.wordShell.checked = state.config.wordShell;
+		nodes.wordFont.value = state.config.wordFont;
 		nodes.autoLaunch.checked = state.config.autoLaunch;
 		nodes.finaleMode.checked = state.config.finale;
 		nodes.skyLighting.value = state.config.skyLighting;
 		nodes.hideControls.checked = state.config.hideControls;
+		nodes.showFps.checked = state.config.showFps;
 		nodes.fullscreen.checked = state.fullscreen;
 		nodes.longExposure.checked = state.config.longExposure;
 		nodes.scaleFactor.value = state.config.scaleFactor.toFixed(2);
-		nodes.backgroundInput.value = state.background.configured ? state.background.value : "";
 		nodes.backgroundFileName.textContent = state.background.configured && state.background.value ? "已设置背景" : "";
 		nodes.wordTextInput.value = state.config.wordText || "";
 
@@ -95,11 +99,11 @@
 
 		const syncConfig = () => options.onConfigChange(readConfigFromDom(nodes));
 
-		["quality", "shellType", "shellSize", "skyLighting"].forEach((key) => {
+		["quality", "shellType", "shellSize", "skyLighting", "wordFont"].forEach((key) => {
 			nodes[key].addEventListener("change", syncConfig);
 		});
 
-		["wordShell", "autoLaunch", "finaleMode", "hideControls", "longExposure"].forEach((key) => {
+		["wordShell", "autoLaunch", "finaleMode", "hideControls", "showFps", "longExposure"].forEach((key) => {
 			nodes[key].addEventListener("change", syncConfig);
 		});
 		
@@ -112,18 +116,8 @@
 
 		nodes.fullscreen.addEventListener("change", options.onToggleFullscreen);
 
-		nodes.backgroundApplyBtn.addEventListener("click", () => {
-			options.onBackgroundApply(nodes.backgroundInput.value);
-		});
-
 		nodes.backgroundClearBtn.addEventListener("click", options.onBackgroundClear);
 
-		nodes.backgroundInput.addEventListener("keydown", (event) => {
-			if (event.key === "Enter") {
-				event.preventDefault();
-				options.onBackgroundApply(nodes.backgroundInput.value);
-			}
-		});
 		nodes.backgroundFileBtn.addEventListener("click", () => {
     nodes.backgroundFileInput.click();
 });

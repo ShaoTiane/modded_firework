@@ -242,6 +242,15 @@ const horsetailShell = (size = 1) => {
 	};
 };
 
+// 爱心烟花能用的收尾方式：这几种都是"粒子熄灭时再炸一下"的类型，
+// 和心形慢条斯理地散开是同一个节奏；Willow / Palm / Horse Tail / Ghost 这些
+// 一炸就拖成长条或干脆看不见的形态，用在这里只会把心形糊掉，所以不参与随机。
+const heartDeathTypes = ["crackle", "crossette", "floral", "fallingLeaves"];
+
+function randomHeartDeath() {
+	return heartDeathTypes[(Math.random() * heartDeathTypes.length) | 0];
+}
+
 const heartShell = (size = 1) => {
 	const color = randomColor({ limitWhite: true });
 	const pistil = Math.random() < 0.5;
@@ -259,8 +268,8 @@ const heartShell = (size = 1) => {
 		pistil,
 		pistilColor,
 		heart: true,
+		heartDeath: randomHeartDeath(),
 		disableWord: true,
-		crossette: true,
 	};
 };
 

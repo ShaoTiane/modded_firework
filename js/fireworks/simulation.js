@@ -25,6 +25,9 @@ function update(frameTime, lag) {
 	const sparkDrag = 1 - (1 - Spark.airDrag) * speed;
 	const gravityAcceleration = (timeStep / 1000) * GRAVITY;
 
+	WordBurst.update(timeStep, speed, gravityAcceleration);
+	HeartBurst.update(timeStep);
+
 	COLOR_CODES_W_INVIS.forEach((colorCode) => {
 		const stars = Star.active[colorCode];
 		for (let index = stars.length - 1; index >= 0; index -= 1) {
@@ -105,6 +108,8 @@ function update(frameTime, lag) {
 
 			if (spark.life <= 0) {
 				sparks.splice(index, 1);
+				// 心形烟花熄灭时挂的二次效果（和 Star 的 onDeath 是同一套）
+				spark.onDeath && spark.onDeath(spark);
 				Spark.returnInstance(spark);
 				continue;
 			}
@@ -195,6 +200,9 @@ function render(speed, width, height) {
 		trailsContext.stroke();
 	});
 
+	WordBurst.render(mainContext, trailsContext);
+	HeartBurst.render(mainContext, trailsContext);
+
 	if (speedBarOpacity) {
 		const speedBarHeight = 6;
 		mainContext.globalAlpha = speedBarOpacity;
@@ -259,23 +267,6 @@ function createParticleArc(start, arcLength, count, randomness, particleFactory)
 	}
 }
 
-function getWordDots(word) {
-	if (!word) {
-		return null;
-	}
-
-	const fontSize = MyMath.randomInt(appConfig.wordFontSizeMin, appConfig.wordFontSizeMax);
-	const cacheKey = `${word}:${fontSize}`;
-	if (!wordDotCache.has(cacheKey)) {
-		wordDotCache.set(
-			cacheKey,
-			MyMath.literalLattice(word, appConfig.wordPointDensity, appConfig.wordFontFamily, `${fontSize}px`)
-		);
-	}
-
-	return wordDotCache.get(cacheKey);
-}
-
 function createBurst(count, particleFactory, startAngle = 0, arcLength = PI_2) {
 	const radius = 0.5 * Math.sqrt(count / Math.PI);
 	const circumference = 2 * radius * Math.PI;
@@ -295,32 +286,6 @@ function createBurst(count, particleFactory, startAngle = 0, arcLength = PI_2) {
 			const angle = angleIncrement * particleIndex + angleOffset + randomAngleOffset;
 			particleFactory(angle, ringSize);
 		}
-	}
-}
-
-function createWordBurst(wordText, particleFactory, centerX, centerY) {
-	const map = getWordDots(wordText);
-	if (!map) {
-		return;
-	}
-
-	const centerOffsetX = map.width / 2;
-	const centerOffsetY = map.height / 2;
-	const color = randomColor();
-	const strobed = Math.random() < 0.5;
-	const strobeColor = strobed ? randomColor() : color;
-
-	for (let index = 0; index < map.points.length; index += 1) {
-		const point = map.points[index];
-		particleFactory(
-			{
-				x: centerX + (point.x - centerOffsetX),
-				y: centerY + (point.y - centerOffsetY),
-			},
-			color,
-			strobed,
-			strobeColor
-		);
 	}
 }
 
@@ -385,7 +350,6 @@ const jitterY = (Math.random() - 0.5) * jitterAmount;
 		);
 	}
 }
-
 
 function crossetteEffect(star) {
 	const startAngle = Math.random() * PI_HALF;
@@ -502,18 +466,16 @@ class Shell {
 		soundManager.playSound("lift");
 	}
 
-	burst(x, y) {
-		const speed = this.spreadSize / 96;
-		let color;
-		let onDeath;
-		let sparkFreq;
-		let sparkSpeed;
-		let sparkLife;
-		let sparkLifeVariation = 0.25;
+	/**
+	 * 这发烟花对应的"燃尽效果"。
+	 * 文字烟花也用它，所以文字粒子的收尾与这发烟花完全一致，
+	 * 而且共用同一个闭包 —— 一次爆炸只响一次声音。
+	 */
+	resolveDeathHandler() {
 		let playedDeathSound = false;
 
 		if (this.crossette) {
-			onDeath = (star) => {
+			return (star) => {
 				if (!playedDeathSound) {
 					soundManager.playSound("crackleSmall");
 					playedDeathSound = true;
@@ -523,7 +485,7 @@ class Shell {
 		}
 
 		if (this.crackle) {
-			onDeath = (star) => {
+			return (star) => {
 				if (!playedDeathSound) {
 					soundManager.playSound("crackle");
 					playedDeathSound = true;
@@ -533,11 +495,22 @@ class Shell {
 		}
 
 		if (this.floral) {
-			onDeath = floralEffect;
+			return floralEffect;
 		}
+
 		if (this.fallingLeaves) {
-			onDeath = fallingLeavesEffect;
+			return fallingLeavesEffect;
 		}
+
+		return null;
+	}
+
+	// 拖尾火花的参数（glitter）
+	resolveGlitterConfig() {
+		let sparkFreq;
+		let sparkSpeed;
+		let sparkLife;
+		let sparkLifeVariation = 0.25;
 
 		if (this.glitter === "light") {
 			sparkFreq = 400;
@@ -571,7 +544,53 @@ class Shell {
 			sparkLifeVariation = 3.8;
 		}
 
-		sparkFreq = sparkFreq / quality;
+		if (!sparkFreq) {
+			return null;
+		}
+
+		return {
+			sparkFreq: sparkFreq / quality,
+			sparkSpeed,
+			sparkLife,
+			sparkLifeVariation,
+		};
+	}
+
+	// 给一颗星粒子套上这发烟花的全部表现：第二颜色、频闪、拖尾火花、燃尽效果
+	applyStarStyle(star, death, glitter) {
+		if (this.secondColor) {
+			star.transitionTime = this.starLife * (Math.random() * 0.05 + 0.32);
+			star.secondColor = this.secondColor;
+		}
+
+		if (this.strobe) {
+			star.transitionTime = this.starLife * (Math.random() * 0.08 + 0.46);
+			star.strobe = true;
+			star.strobeFreq = Math.random() * 20 + 40;
+			if (this.strobeColor) {
+				star.secondColor = this.strobeColor;
+			}
+		}
+
+		star.onDeath = death || null;
+
+		if (glitter) {
+			star.sparkFreq = glitter.sparkFreq;
+			star.sparkSpeed = glitter.sparkSpeed;
+			star.sparkLife = glitter.sparkLife;
+			star.sparkLifeVariation = glitter.sparkLifeVariation;
+			star.sparkColor = this.glitterColor;
+			star.sparkTimer = Math.random() * star.sparkFreq;
+		}
+
+		return star;
+	}
+
+	burst(x, y) {
+		const speed = this.spreadSize / 96;
+		let color;
+		const onDeath = this.resolveDeathHandler();
+		const glitter = this.resolveGlitterConfig();
 
 		const starFactory = (angle, speedMultiplier) => {
 			const standardInitialSpeed = this.spreadSize / 1800;
@@ -586,77 +605,59 @@ class Shell {
 				this.horsetail ? this.comet && this.comet.speedY : -standardInitialSpeed
 			);
 
-			if (this.secondColor) {
-				star.transitionTime = this.starLife * (Math.random() * 0.05 + 0.32);
-				star.secondColor = this.secondColor;
-			}
+			this.applyStarStyle(star, onDeath, glitter);
+		};
 
-			if (this.strobe) {
-				star.transitionTime = this.starLife * (Math.random() * 0.08 + 0.46);
-				star.strobe = true;
-				star.strobeFreq = Math.random() * 20 + 40;
-				if (this.strobeColor) {
-					star.secondColor = this.strobeColor;
+		if (this.heart) {
+			// 心形的点、抖动、速度、寿命全部沿用原来的写法；
+			// HeartBurst 只负责在爆炸后把每个点从爆心慢慢挪到它原来的位置上
+			const dotStar = (point, pointColor, strobe, strobeColor, death) => {
+				const standardInitialSpeed = this.spreadSize / 1800;
+
+				if (strobe) {
+					const dotSpeed = Math.random() * 0.1 + 0.05;
+					const star = Star.add(
+						point.x,
+						point.y,
+						pointColor,
+						Math.random() * PI_2,
+						dotSpeed,
+						this.starLife + Math.random() * this.starLife * this.starLifeVariation + dotSpeed * 1000,
+						this.horsetail ? this.comet && this.comet.speedX : 0,
+						this.horsetail ? this.comet && this.comet.speedY : -standardInitialSpeed,
+						2
+					);
+
+					star.transitionTime = this.starLife * (Math.random() * 0.08 + 0.46);
+					star.strobe = true;
+					star.strobeFreq = Math.random() * 20 + 40;
+					star.secondColor = strobeColor;
+					star.onDeath = death || null;
+				} else {
+					const spark = Spark.add(
+						point.x,
+						point.y,
+						pointColor,
+						Math.random() * PI_2,
+						Math.pow(Math.random(), 0.15) * 1.4,
+						this.starLife + Math.random() * this.starLife * this.starLifeVariation + 1000
+					);
+
+					spark.onDeath = death || null;
 				}
-			}
 
-			star.onDeath = onDeath;
-
-			if (this.glitter) {
-				star.sparkFreq = sparkFreq;
-				star.sparkSpeed = sparkSpeed;
-				star.sparkLife = sparkLife;
-				star.sparkLifeVariation = sparkLifeVariation;
-				star.sparkColor = this.glitterColor;
-				star.sparkTimer = Math.random() * star.sparkFreq;
-			}
-		};
-
-		const dotStarFactory = (point, pointColor, strobe, strobeColor) => {
-			const standardInitialSpeed = this.spreadSize / 1800;
-
-			if (strobe) {
-				const dotSpeed = Math.random() * 0.1 + 0.05;
-				const star = Star.add(
-					point.x,
-					point.y,
-					pointColor,
-					Math.random() * PI_2,
-					dotSpeed,
-					this.starLife + Math.random() * this.starLife * this.starLifeVariation + dotSpeed * 1000,
-					this.horsetail ? this.comet && this.comet.speedX : 0,
-					this.horsetail ? this.comet && this.comet.speedY : -standardInitialSpeed,
-					2
-				);
-
-				star.transitionTime = this.starLife * (Math.random() * 0.08 + 0.46);
-				star.strobe = true;
-				star.strobeFreq = Math.random() * 20 + 40;
-				star.secondColor = strobeColor;
-			} else {
 				Spark.add(
-					point.x,
-					point.y,
+					point.x + 5,
+					point.y + 10,
 					pointColor,
 					Math.random() * PI_2,
-					Math.pow(Math.random(), 0.15) * 1.4,
-					this.starLife + Math.random() * this.starLife * this.starLifeVariation + 1000
+					Math.pow(Math.random(), 0.05) * 0.4,
+					this.starLife + Math.random() * this.starLife * this.starLifeVariation + 2000
 				);
-			}
+			};
 
-			Spark.add(
-				point.x + 5,
-				point.y + 10,
-				pointColor,
-				Math.random() * PI_2,
-				Math.pow(Math.random(), 0.05) * 0.4,
-				this.starLife + Math.random() * this.starLife * this.starLifeVariation + 2000
-			);
-		};
-
-		    if (this.heart) {
-		    createHeartBurst(dotStarFactory, x, y, this.spreadSize);
-			} else if (typeof this.color === "string") {
+			HeartBurst.spawn({ shell: this, x, y, dotStar });
+		} else if (typeof this.color === "string") {
 
 			color = this.color === "random" ? null : this.color;
 			if (this.ring) {
@@ -676,14 +677,7 @@ class Shell {
 						this.starLife + Math.random() * this.starLife * this.starLifeVariation
 					);
 
-					if (this.glitter) {
-						star.sparkFreq = sparkFreq;
-						star.sparkSpeed = sparkSpeed;
-						star.sparkLife = sparkLife;
-						star.sparkLifeVariation = sparkLifeVariation;
-						star.sparkColor = this.glitterColor;
-						star.sparkTimer = Math.random() * star.sparkFreq;
-					}
+					this.applyStarStyle(star, onDeath, glitter);
 				});
 			} else {
 				createBurst(this.starCount, starFactory);
@@ -708,7 +702,12 @@ class Shell {
 		}
 
 		if (wordBurstTracker.shouldCreateBurst(this)) {
-			createWordBurst(randomWord(), dotStarFactory, x, y);
+			WordBurst.spawn({
+				text: randomWord(),
+				x,
+				y,
+				shell: this,
+			});
 		}
 
 		if (this.pistil) {
@@ -837,6 +836,8 @@ const Spark = {
 		instance.speedX = Math.sin(angle) * speed;
 		instance.speedY = Math.cos(angle) * speed;
 		instance.life = life;
+		// 池子会复用实例，每次都要清掉上一条命挂的收尾效果
+		instance.onDeath = null;
 		this.active[color].push(instance);
 		return instance;
 	},

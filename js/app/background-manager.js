@@ -1,81 +1,33 @@
 "use strict";
 
 (function initFireworksBackgroundManager(global) {
-	const cssImagePattern = /^(?:url\(|(?:repeating-)?(?:linear|radial|conic)-gradient\(|image-set\(|cross-fade\()/i;
-	const urlPattern = /url\((['"]?)(.*?)\1\)/i;
+	// 现在只支持"从设备选择图片"，因此背景值总是图片地址（blob: 或 data:）
+	function buildCssValue(rawValue) {
+		const trimmedValue = rawValue.trim();
+		if (!trimmedValue) {
+			return null;
+		}
 
-	function extractUrl(cssValue) {
-		const match = cssValue.match(urlPattern);
-		return match ? match[2].trim() : "";
+		return {
+			mode: "image",
+			rawValue: trimmedValue,
+			cssValue: `url(${JSON.stringify(trimmedValue)})`,
+			preloadUrl: trimmedValue,
+		};
 	}
 
-	function buildCssValue(rawValue) {
-    const trimmedValue = rawValue.trim();
-    if (!trimmedValue) {
-        return null;
-    }
-
-    // blob URL 直接作为图片使用
-    if (trimmedValue.startsWith("blob:")) {
-        return {
-            mode: "image",
-            rawValue: trimmedValue,
-            cssValue: `url(${JSON.stringify(trimmedValue)})`,
-            preloadUrl: trimmedValue,
-        };
-    }
-
-    if (cssImagePattern.test(trimmedValue)) {
-        return {
-            mode: trimmedValue.startsWith("url(") ? "image" : "style",
-            rawValue: trimmedValue,
-            cssValue: trimmedValue,
-            preloadUrl: extractUrl(trimmedValue),
-        };
-    }
-
-    return {
-        mode: "image",
-        rawValue: trimmedValue,
-        cssValue: `url(${JSON.stringify(new URL(trimmedValue, window.location.href).href)})`,
-        preloadUrl: new URL(trimmedValue, window.location.href).href,
-    };
-}
-
-
 	function preloadImage(url) {
-    if (!url) {
-        return Promise.resolve();
-    }
+		if (!url) {
+			return Promise.resolve();
+		}
 
-    // blob URL 直接用 Image 加载
-    if (url.startsWith("blob:")) {
-        return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error("图片加载失败"));
-            image.src = url;
-        });
-    }
-
-    const resolvedUrl = new URL(url, window.location.href);
-    if (resolvedUrl.origin === window.location.origin) {
-        return fetch(resolvedUrl.href, { cache: "no-store" }).then((response) => {
-            const contentType = response.headers.get("content-type") || "";
-            if (!response.ok || !contentType.startsWith("image/")) {
-                throw new Error("背景图片加载失败");
-            }
-        });
-    }
-
-    return new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("背景图片加载失败"));
-        image.src = resolvedUrl.href;
-    });
-}
-
+		return new Promise((resolve, reject) => {
+			const image = new Image();
+			image.onload = () => resolve();
+			image.onerror = () => reject(new Error("图片加载失败"));
+			image.src = url;
+		});
+	}
 
 	function createBackgroundManager(options) {
 		const container = options.container;
@@ -151,7 +103,7 @@
 					return { ok: false, cancelled: true };
 				}
 
-				setStatus("背景加载失败，请检查地址或样式", "error");
+				setStatus("背景图片加载失败，请重新选择图片", "error");
 				return {
 					ok: false,
 					error,

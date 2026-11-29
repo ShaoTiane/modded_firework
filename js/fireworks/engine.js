@@ -18,6 +18,41 @@ function applyStaticText() {
 	}
 }
 
+const fpsTracker = {
+	frames: 0,
+	lastSampleTime: performance.now(),
+	visible: null,
+};
+
+function updateFpsMeter() {
+	const node = appNodes.fpsMeter;
+	const shouldShow = Boolean(store.state.config.showFps);
+
+	if (fpsTracker.visible !== shouldShow) {
+		fpsTracker.visible = shouldShow;
+		node.classList.toggle("remove", !shouldShow);
+		// 重新开始采样，避免用开启前的时间差算出错误的帧率
+		fpsTracker.frames = 0;
+		fpsTracker.lastSampleTime = performance.now();
+	}
+
+	if (!shouldShow) {
+		return;
+	}
+
+	fpsTracker.frames += 1;
+	const now = performance.now();
+	const elapsed = now - fpsTracker.lastSampleTime;
+	if (elapsed < 500) {
+		return;
+	}
+
+	const fps = Math.round((fpsTracker.frames * 1000) / elapsed);
+	fpsTracker.frames = 0;
+	fpsTracker.lastSampleTime = now;
+	node.textContent = `FPS ${fps}`;
+}
+
 function populateAppControls() {
 	populateControls(appNodes, shellNames, {
 		shellSizeOptions: ['3"', '4"', '6"', '8"', '12"', '16"'].map((label, index) => ({
@@ -37,6 +72,10 @@ function populateAppControls() {
 		scaleFactorOptions: appConfig.scaleFactorOptions.map((value) => ({
 			value: value.toFixed(2),
 			label: `${value * 100}%`,
+		})),
+		wordFontOptions: appConfig.wordFontOptions.map((option) => ({
+			value: option.value,
+			label: option.label,
 		})),
 	});
 }
@@ -88,6 +127,7 @@ function attachRuntimeBindings() {
 	mainStage.addEventListener("pointerend", handlePointerEnd);
 	mainStage.addEventListener("pointermove", handlePointerMove);
 	mainStage.addEventListener("ticker", update);
+	mainStage.addEventListener("ticker", updateFpsMeter);
 
 	window.addEventListener("keydown", handleKeydown);
 	window.addEventListener("resize", handleResize);

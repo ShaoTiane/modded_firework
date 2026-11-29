@@ -57,6 +57,7 @@
 							<use href="#icon-pause" xlink:href="#icon-pause"></use>
 						</svg>
 					</button>
+					<span class="fps-meter remove" aria-live="off">FPS --</span>
 					<button class="btn sound-btn" type="button" aria-label="切换声音">
 						<svg fill="white" width="24" height="24" aria-hidden="true">
 							<use href="#icon-sound-off" xlink:href="#icon-sound-off"></use>
@@ -104,10 +105,8 @@
         <button class="background-file-btn" type="button" id="backgroundFileBtn">📁 从设备选择图片</button>
         <input class="background-file-input" type="file" accept="image/*" id="backgroundFileInput" style="display:none" />
         <span class="background-file-name"></span>
-        <input class="background-input" type="text" placeholder="或输入图片网址（如 https://...jpg）" autocomplete="off" spellcheck="false" />
         <div class="background-status" aria-live="polite"></div>
         <div class="form-option__actions">
-            <button class="background-apply-btn" type="button">应用网址</button>
             <button class="background-clear-btn" type="button">清除背景</button>
         </div>
     </div>
@@ -117,11 +116,15 @@
 								<label class="word-shell-label"> 文字烟花 </label>
 								<input class="word-shell" type="checkbox" />
 							</div>
+							<div class="form-option form-option--select">
+								<label class="word-font-label"> 烟花字体 </label>
+								<select class="word-font"></select>
+							</div>
 							<div class="form-option form-option--stacked">
     <label class="word-text-label"> 自定义文字内容 </label>
     <div class="form-option__content">
-        <input class="word-text-input" type="text" placeholder="多个文字用英文逗号分隔" autocomplete="off" spellcheck="false" />
-        <div class="word-text-hint">示例：生日快乐,新年大吉（留空使用默认文字）</div>
+        <input class="word-text-input" type="text" placeholder="多个文字用中文分号；分隔" autocomplete="off" spellcheck="false" />
+        <div class="word-text-hint">示例：生日快乐；新年大吉（留空使用默认文字）</div>
     </div>
 </div>
 
@@ -136,6 +139,10 @@
 							<div class="form-option form-option--checkbox">
 								<label class="hide-controls-label"> 隐藏控制按钮 </label>
 								<input class="hide-controls" type="checkbox" />
+							</div>
+							<div class="form-option form-option--checkbox">
+								<label class="show-fps-label"> 显示帧率 </label>
+								<input class="show-fps" type="checkbox" />
 							</div>
 							<div class="form-option form-option--checkbox form-option--fullscreen">
 								<label class="fullscreen-label"> 全屏 </label>
@@ -176,6 +183,8 @@
 		<script src="./js/fireworks/shells.js"></script>
 		<script src="./js/fireworks/interaction.js"></script>
 		<script src="./js/fireworks/simulation.js"></script>
+		<script src="./js/fireworks/word-burst.js"></script>
+		<script src="./js/fireworks/heart-burst.js"></script>
 		<script src="./js/fireworks/audio.js"></script>
 		<script src="./js/fireworks/engine.js"></script>
 	</body>

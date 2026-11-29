@@ -6,6 +6,7 @@
 	const skyLightingValues = new Set(Object.values(appConfig.skyLightingModes).map(String));
 	const scaleFactorValues = new Set(appConfig.scaleFactorOptions.map((value) => value.toFixed(2)));
 	const shellSizeValues = new Set(["0", "1", "2", "3", "4", "5"]);
+	const wordFontValues = new Set(appConfig.wordFontOptions.map((option) => option.value));
 	const legacyStorageKey = "schemaVersion";
 
 	function isObject(value) {
@@ -78,6 +79,8 @@
 			wordShell: false,
 			wordShellConfigured: false,
 			wordText: "",
+			wordFont: appConfig.wordFontOptions[0].value,
+			showFps: false,
 			autoLaunch: true,
 			finale: true,
 			skyLighting: String(appConfig.skyLightingModes.normal),
@@ -95,6 +98,8 @@
 			wordShell: asBoolean(config.wordShell, defaultConfig.wordShell),
 			wordShellConfigured: asBoolean(config.wordShellConfigured, defaultConfig.wordShellConfigured),
 			wordText: asString(config.wordText, defaultConfig.wordText),
+			wordFont: asAllowedString(config.wordFont, wordFontValues, defaultConfig.wordFont),
+			showFps: asBoolean(config.showFps, defaultConfig.showFps),
 			autoLaunch: asBoolean(config.autoLaunch, defaultConfig.autoLaunch),
 			finale: asBoolean(config.finale, defaultConfig.finale),
 			skyLighting: asAllowedString(config.skyLighting, skyLightingValues, defaultConfig.skyLighting),

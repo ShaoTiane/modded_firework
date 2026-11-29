@@ -90,18 +90,16 @@ const randomWords = appConfig.defaultWords.slice();
 
 function updateCustomWords(customText) {
     if (customText && customText.trim()) {
-        // 用户输入了自定义文字，按逗号分割，过滤空字符串
-        const words = customText.split(",").map(function(w) { return w.trim(); }).filter(function(w) { return w.length > 0; });
+        // 用户输入了自定义文字，按中文分号（兼容英文分号）分割，过滤空字符串
+        const words = customText.split(/[；;]/).map(function(w) { return w.trim(); }).filter(function(w) { return w.length > 0; });
         randomWords.length = 0;
-        randomWords.push.apply(randomWords, words);
+        randomWords.push.apply(randomWords, words.length ? words : appConfig.defaultWords);
     } else {
         // 用户没输入，恢复默认文字
         randomWords.length = 0;
         randomWords.push.apply(randomWords, appConfig.defaultWords);
     }
 }
-
-const wordDotCache = new Map();
 
 const appNodes = queryNodes();
 const store = createStore(
@@ -339,25 +337,25 @@ function applyResolvedBackground() {
 	if (resolvedBackground.source === "user") {
 		backgroundManager.applyBackground(resolvedBackground.background).then((result) => {
 			if (result.ok) {
-				backgroundManager.setStatus("正在使用网页端背景", "success");
+				backgroundManager.setStatus("正在使用自定义背景", "success");
 				return;
 			}
 
 			const fallbackBackground = getCodeDefaultBackground();
 			if (!fallbackBackground.value) {
 				backgroundManager.clearBackground();
-				backgroundManager.setStatus("网页端背景无效，当前未设置默认背景", "error");
+				backgroundManager.setStatus("自定义背景无效，当前未设置默认背景", "error");
 				return;
 			}
 
 			backgroundManager.applyBackground(fallbackBackground).then((fallbackResult) => {
 				if (fallbackResult.ok) {
-					backgroundManager.setStatus("网页端背景无效，已回退到代码默认背景", "idle");
+					backgroundManager.setStatus("自定义背景无效，已回退到代码默认背景", "idle");
 					return;
 				}
 
 				backgroundManager.clearBackground();
-				backgroundManager.setStatus("网页端背景和代码默认背景都无效", "error");
+				backgroundManager.setStatus("自定义背景和代码默认背景都无效", "error");
 			});
 		});
 		return;
