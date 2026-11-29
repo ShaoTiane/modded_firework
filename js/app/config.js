@@ -17,6 +17,11 @@
 			{ value: "fangsong", label: "仿宋", stack: 'FangSong, "STFangsong", "FangSong_GB2312", "Songti SC", serif' },
 			{ value: "kaiti", label: "楷体", stack: 'KaiTi, "Kaiti SC", "STKaiti", serif' },
 		]),
+		// 文字烟花默认字体（仿宋）与帧率显示默认开关
+		wordFontDefault: "fangsong",
+		showFpsDefault: true,
+		// 默认值版本号：调大后，已存在的本地配置会被一次性刷成上面的新默认值
+		defaultsRevision: 2,
 		wordBurstInterval: 5,
 		qualityLevels: Object.freeze({
 			low: 1,

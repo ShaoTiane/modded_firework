@@ -32,11 +32,14 @@ Gitee：https://gitee.com/nianbroken/Firework_Simulator
  */
 const HeartBurst = (function initHeartBurst() {
 	// ---- 张开时间线（毫秒）----
-	// 这个节奏是照着普通烟花的星算出来的：
+	// 原节奏是照着普通烟花的星算出来的：
 	// 星的初速 = spreadSize / 96，每帧乘 airDrag(0.98)，半径 r(n) = 315 * (1 - 0.98^n)；
 	// 心形这边 r(t) = R * (1 - (1 - t/T)^2)，取 T = 1700 时两条曲线基本重合
-	// （100ms 处 36.6px vs 35.9px，400ms 处 133px vs 124px），所以外扩速度与 crackle 一致。
-	const GROW_BASE = 1700; // 整颗心从小到大走完用的时间
+	// （100ms 处 36.6px vs 35.9px，400ms 处 133px vs 124px）。
+	// 现在把整条曲线在时间轴上等比拉长一倍：路径、形状、停点都不变，
+	// 只是每一刻的外扩速度正好是原来的一半。
+	const GROW_SLOWDOWN = 2; // 外扩速度降为原来的 1/2
+	const GROW_BASE = 1700 * GROW_SLOWDOWN; // 整颗心从小到大走完用的时间
 	const GROW_VARIATION = 0.14; // 每发烟花自己的节奏浮动（整颗心一起变，不破坏形状）
 	const START_RATIO_MIN = 0.02; // 起点：整颗心缩到原来的百分之几
 	const START_RATIO_MAX = 0.06;
@@ -195,7 +198,11 @@ const HeartBurst = (function initHeartBurst() {
 	// 所以这里也只画一颗同样大小的亮点，只是它正在飞，后面跟着一小截淡拖尾。
 	const TAIL_WIDTH = 1.2; // 拖尾线宽，比粒子本体略细
 	const TAIL_ALPHA = 0.55;
-	const TAIL_START = 0.16; // 拖尾从位移的 16% 处开始，别把本体糊掉
+	// 拖尾画的是"本帧位移"的末段。速度减半之后本帧位移本身也减半，
+	// 这里再把绘制比例从 84% 收到 66%（TAIL_START 从 0.16 提到 0.34），
+	// 两处叠加后尾巴长度约为原来的 0.4（约 1/2.5）：线宽、透明度、圆头这些样式一律不变，
+	// 头部留白按像素算也和改动前基本一样，只是尾巴更短。
+	const TAIL_START = 0.34;
 	const DOT_SIZE = 1.6; // 粒子本体 / 静止时的亮点，和成型后的 Spark 点同一量级
 	const STILL = 0.6; // 位移小于这个值就当静止，只剩本体不再画拖尾
 

@@ -8,6 +8,9 @@
 	const shellSizeValues = new Set(["0", "1", "2", "3", "4", "5"]);
 	const wordFontValues = new Set(appConfig.wordFontOptions.map((option) => option.value));
 	const legacyStorageKey = "schemaVersion";
+	// 字体 / 帧率开关也会被写进 localStorage，只改默认值对老用户不生效。
+	// 用这个版本号做一次性迁移：落后时把这两项刷成新默认值，之后用户自己的选择不再被动。
+	const defaultsRevisionKey = "cm_fireworks_defaults_revision";
 
 	function isObject(value) {
 		return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -79,8 +82,8 @@
 			wordShell: false,
 			wordShellConfigured: false,
 			wordText: "",
-			wordFont: appConfig.wordFontOptions[0].value,
-			showFps: false,
+			wordFont: appConfig.wordFontDefault,
+			showFps: appConfig.showFpsDefault,
 			autoLaunch: true,
 			finale: true,
 			skyLighting: String(appConfig.skyLightingModes.normal),
@@ -158,6 +161,46 @@
 	}
 
 	function readStoredState(defaultState) {
+		const stored = readStateFromStorage(defaultState);
+		const config = applyRevisedDefaults(stored.config);
+
+		// 迁移结果要立刻写回，否则下次刷新又会读到旧的字体 / 帧率设置
+		if (config !== stored.config) {
+			persistState({ ...stored, config });
+		}
+
+		return {
+			...stored,
+			config,
+		};
+	}
+
+	function applyRevisedDefaults(config) {
+		let storedRevision = 0;
+		try {
+			storedRevision = Number(localStorage.getItem(defaultsRevisionKey)) || 0;
+		} catch (error) {
+			storedRevision = 0;
+		}
+
+		if (storedRevision >= appConfig.defaultsRevision) {
+			return config;
+		}
+
+		try {
+			localStorage.setItem(defaultsRevisionKey, String(appConfig.defaultsRevision));
+		} catch (error) {
+			// 存储不可用时忽略：这一次仍然按新默认值走
+		}
+
+		return {
+			...config,
+			wordFont: appConfig.wordFontDefault,
+			showFps: appConfig.showFpsDefault,
+		};
+	}
+
+	function readStateFromStorage(defaultState) {
 		const serializedData = localStorage.getItem(appConfig.storageKey);
 		if (!serializedData) {
 			return readLegacyState(defaultState);
